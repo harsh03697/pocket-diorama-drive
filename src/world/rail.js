@@ -1,7 +1,7 @@
 // Dual track across the scrubland, two level crossings, signal gantry and the freight train.
 import * as THREE from 'three/webgpu';
 import { Builder } from '../core/builder.js';
-import { RAIL, EAST, DIRT, sampleAt, arcNear } from './layout.js';
+import { RAIL, EAST, DIRT, RING, sampleAt, arcNear } from './layout.js';
 import { wheel } from '../vehicles/models.js';
 import * as K from '../props/kit.js';
 import { rng, clamp, smooth } from '../core/rng.js';
@@ -52,7 +52,25 @@ function car(lib, kind) {
   return B.build();
 }
 
+// every place a road meets the line
+function crossings(road) {
+  const out = [];
+  for (const p of road.samples) {
+    let a = null, best = 4;
+    for (const q of RAIL.samples) { const d = p.distanceToSquared(q); if (d < best) { best = d; a = q; } }
+    if (a && !out.some((o) => Math.hypot(o.x - a.x, o.z - a.z) < 20)) {
+      const { tan } = sampleAt(road, arcNear(road, a.x, a.z));
+      out.push({ x: a.x, z: a.z, s: arcNear(RAIL, a.x, a.z), dx: tan.x, dz: tan.z, hw: road.width / 2 });
+    }
+  }
+  return out;
+}
+
 export function makeRail(lib, scene, B, ctx) {
+  const ring = crossings(RING);
+  // stop lines that close while a train is due, for traffic approaching from either side
+  const stops = ring.flatMap((c) => [-1, 1].map((end) => ({ c, end, box: { x: c.x + c.dx * end * 9, z: c.z + c.dz * end * 9, hw: 0.2, hd: c.hw, c: c.dx, s: c.dz } })));
+  let head = 0;
   const at = new THREE.Vector3(), tan = new THREE.Vector3(), r = rng(8);
   const main = crossingPoint(EAST), dirt = crossingPoint(DIRT);
   const off = (s, o, y) => { sampleAt(RAIL, s, at, tan); return new THREE.Vector3(at.x - tan.z * o, y, at.z + tan.x * o); };
@@ -152,8 +170,9 @@ export function makeRail(lib, scene, B, ctx) {
   const headAt = (t) => (((t * SPEED + s0) % total) + total) % total;
   const carPos = cars.map(() => new THREE.Vector3(1e5, 0, 0));
   const front = new THREE.Vector3(), back = new THREE.Vector3();
+  const busy = (c) => smooth(c.s - 90, c.s - 72, head) * (1 - smooth(c.s + CARS * PITCH, c.s + CARS * PITCH + 12, head));
   function update(t) {
-    const head = headAt(t);
+    head = headAt(t);
     for (let i = 0; i < cars.length; i++) {
       const s = head - i * PITCH;
       const on = s > END && s < RAIL.length - END;
@@ -165,9 +184,13 @@ export function makeRail(lib, scene, B, ctx) {
       cars[i].rotation.y = Math.atan2(-(front.z - back.z), front.x - back.x);
       carPos[i].copy(cars[i].position);
     }
-    const busy = (c) => smooth(c.s - 70, c.s - 52, head) * (1 - smooth(c.s + CARS * PITCH, c.s + CARS * PITCH + 12, head));
     for (const { arm, c } of arms) arm.rotation.z = (1 - busy(c)) * 1.35;
     for (const { a, b, c } of signals) { const stop = busy(c) > 0.05; a.visible = stop; b.visible = !stop; }
+  }
+  // closed stop lines for a vehicle at (x, z): it is never trapped once it is past the line
+  function holds(x, z, out) {
+    for (const { c, end, box } of stops) if (busy(c) > 0.05 && ((x - c.x) * c.dx + (z - c.z) * c.dz) * end > 10) out.push(box);
+    return out;
   }
   // what the car can hit right now; arms only stop traffic arriving from outside, never trap you between them
   const carBox = cars.map(() => ({ x: 0, z: 0, hw: 5.9, hd: 1.4, c: 1, s: 0, top: 4.5 }));
@@ -179,5 +202,5 @@ export function makeRail(lib, scene, B, ctx) {
     for (const a of arms) if (a.arm.rotation.z < 0.5 && Math.abs((x - a.c.x) * a.dx + (z - a.c.z) * a.dz) > 7) out.push(a.solid);
     return out;
   }
-  return { update, solids, carPos, main, dirt };
+  return { update, solids, holds, carPos, main, dirt };
 }

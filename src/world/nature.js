@@ -1,7 +1,7 @@
 // Pines, scrub, grass, flowers and layered rock, all instanced and chunked for culling.
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { height, isScrub, roadInfo, railDist, HALF } from './layout.js';
+import { height, isScrub, roadInfo, railDist, carveAt, DISTRICTS, HALF } from './layout.js';
 import { rng, clamp } from '../core/rng.js';
 
 function paint(g, color, shadeLo = 0.7) {
@@ -79,15 +79,16 @@ export function makeNature(lib, scene, B, ctx) {
     b.items.push([x, y ?? height(x, z), z, s, sy, r() * 6.3, color]);
   };
   const G = { pine: pineGeo(), round: roundTreeGeo(), grass: bladeGeo(7, 0.55, 0.07, 0.4, 1), wheat: bladeGeo(9, 0.9, 0.06, 0.45, 2), flower: flowerGeo(), josh: joshuaGeo(), rock: paint(new THREE.IcosahedronGeometry(1, 0), '#ffffff', 0.6), bush: paint(new THREE.IcosahedronGeometry(0.7, 1), '#ffffff', 0.55) };
-  const free = (x, z, road, rail, pad) => { const i = roadInfo(x, z); return (!i.path || i.d > i.path.width / 2 + road) && railDist(x, z) > rail && ctx.isClear(x, z, pad); };
+  const built = (x, z) => DISTRICTS.some((d) => d.id !== 'lookout' && d.id !== 'square' && x > d.x0 - 2 && x < d.x1 + 2 && z > d.z0 - 2 && z < d.z1 + 2);
+  const free = (x, z, road, rail, pad) => { if (carveAt(x, z) < -0.2 || built(x, z)) return false; const i = roadInfo(x, z); return (!i.path || i.d > i.path.width / 2 + road) && railDist(x, z) > rail && ctx.isClear(x, z, pad); };
   const pineCols = ['#2f6b45', '#3d7a46', '#27573f', '#4f8a44', '#386a3a'];
   const rand = () => r.range(-HALF + 3, HALF - 3);
 
   // forests gather at the rim and in soft clumps
   let n = 0, guard = 0;
-  while (n < 1500 && guard++ < 40000) {
+  while (n < 3000 && guard++ < 90000) {
     const x = rand(), z = rand();
-    const rim = Math.max(Math.abs(x), Math.abs(z)) > 150 ? 0.9 : 0;
+    const rim = Math.max(Math.abs(x), Math.abs(z)) > HALF - 40 ? 0.9 : 0;
     const clump = Math.sin(x * 0.055 + 2) * Math.sin(z * 0.061 - 1) + Math.sin((x - z) * 0.023);
     if (r() > rim + clamp(clump - 0.25, 0, 1) || isScrub(x, z) > 0.3 || !free(x, z, 3.6, 8, 2)) continue;
     const s = r.range(0.75, 1.45);
@@ -96,7 +97,7 @@ export function makeNature(lib, scene, B, ctx) {
     ctx.blob(x, z, 4.2 * s, 4.2 * s); n++;
   }
   // round trees dotted through town, golden ones near the meadow
-  for (n = 0, guard = 0; n < 260 && guard < 9000; guard++) {
+  for (n = 0, guard = 0; n < 520 && guard < 20000; guard++) {
     const x = rand(), z = rand();
     if (isScrub(x, z) > 0.3 || !free(x, z, 3.4, 8, 1.4)) continue;
     const s = r.range(0.6, 1.05), c = z > 40 ? r.pick(['#c89a2e', '#d98a2b', '#8aa33c', '#b9a838']) : r.pick(['#5d9a45', '#7aa843', '#4a8550']);
@@ -107,9 +108,9 @@ export function makeNature(lib, scene, B, ctx) {
   // hand-placed anchors for the inspection views
   for (const [x, z] of [[-133, 72], [-139, 86], [-134, 118], [-129, 133], [-96, 150], [-70, 70], [-58, 122], [-63, 137], [136, -128], [62, -128], [-113, -33], [-118, 26]]) { put('pine', G.pine, solid, x, z, 1.2, '#3d7a46'); ctx.blob(x, z, 5, 5); ctx.trunk(x, z, 0.9, 7); }
 
-  for (n = 0, guard = 0; n < 15000 && guard < 60000; guard++) {
+  for (n = 0, guard = 0; n < 26000 && guard < 110000; guard++) {
     const meadow = r() < 0.65;
-    const x = meadow ? r.range(-190, 55) : rand(), z = meadow ? r.range(25, 190) : rand();
+    const x = meadow ? r.range(-190, 55) : rand(), z = meadow ? r.range(25, 195) : rand();
     const scrub = isScrub(x, z);
     if (scrub > 0.6 && r() < 0.9) continue;
     if (!free(x, z, 0.6, 5.5, 0)) continue;
@@ -118,13 +119,13 @@ export function makeNature(lib, scene, B, ctx) {
     put(gold ? 'wheat' : 'grass', gold ? G.wheat : G.grass, leafy, x, z, r.range(0.7, 1.35), scrub > 0.5 ? '#b39a55' : gold ? r.pick(['#d9ab3f', '#c9972f']) : r.pick(['#8fae45', '#789a3c', '#a9b04a']), { cast: false });
     n++;
   }
-  for (n = 0, guard = 0; n < 1100 && guard < 9000; guard++) {
+  for (n = 0, guard = 0; n < 2000 && guard < 18000; guard++) {
     const cx = rand(), cz = rand();
     if (isScrub(cx, cz) > 0.4 || !free(cx, cz, 1.2, 6, 0.5)) continue;
     const c = r.pick(['#f4f1e4', '#f2c230', '#c77bc4', '#e8695c']);
     for (let k = 0; k < 5; k++) { put('flower', G.flower, solid, cx + r.range(-2, 2), cz + r.range(-2, 2), r.range(0.7, 1.1), c, { cast: false }); n++; }
   }
-  for (n = 0, guard = 0; n < 500 && guard < 9000; guard++) {
+  for (n = 0, guard = 0; n < 1100 && guard < 20000; guard++) {
     const x = rand(), z = rand();
     if (!free(x, z, 1.6, 6.5, 0.8)) continue;
     const scrub = isScrub(x, z) > 0.5;
@@ -149,7 +150,7 @@ export function makeNature(lib, scene, B, ctx) {
     }
     ctx.trunk(x, z, base * 0.85, base * 1.2); ctx.blob(x, z, base * 3.2, base * 3.2); n++;
   }
-  for (let i = 0; i < 700; i++) {
+  for (let i = 0; i < 1500; i++) {
     const x = rand(), z = rand();
     if (!free(x, z, 0.4, 5, 0)) continue;
     const scrub = isScrub(x, z) > 0.5;

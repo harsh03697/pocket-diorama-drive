@@ -52,7 +52,7 @@ export function makeSky(scene, renderer, lib, { low }) {
   const top = uniform(new THREE.Color()), hor = uniform(new THREE.Color());
   const skyMat = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
   skyMat.colorNode = mix(hor, top, smoothstep(float(0.0), float(0.45), normalize(positionLocal).y));
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(700, 24, 16), skyMat);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1500, 24, 16), skyMat);
   dome.renderOrder = -10;
   scene.add(dome);
 
@@ -61,8 +61,8 @@ export function makeSky(scene, renderer, lib, { low }) {
   const stars = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.7), starMat, N);
   const m = new THREE.Matrix4();
   for (let i = 0; i < N; i++) {
-    const a = r() * Math.PI * 2, y = 0.04 + Math.pow(r(), 1.4) * 0.94, q = Math.sqrt(1 - y * y), s = 0.4 + r() * r() * 1.3;
-    m.makeScale(s, s, s).setPosition(Math.cos(a) * q * 640, y * 640, Math.sin(a) * q * 640);
+    const a = r() * Math.PI * 2, y = 0.04 + Math.pow(r(), 1.4) * 0.94, q = Math.sqrt(1 - y * y), s = 0.9 + r() * r() * 2.8;
+    m.makeScale(s, s, s).setPosition(Math.cos(a) * q * 1400, y * 1400, Math.sin(a) * q * 1400);
     stars.setMatrixAt(i, m);
   }
   stars.frustumCulled = false;

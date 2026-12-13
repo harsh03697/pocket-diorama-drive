@@ -1,7 +1,7 @@
 // Arcade diorama driving: springs on the body, dust on dirt, one headlight rig.
 import * as THREE from 'three/webgpu';
 import { makeVehicle, SPECS } from './models.js';
-import { height, roadInfo, ROADS, LOOP, sampleAt, railDist } from '../world/layout.js';
+import { surface, roadInfo, HALF, LOOP, RING, ROADS, sampleAt } from '../world/layout.js';
 import { clamp, rng } from '../core/rng.js';
 import { box, pushOut } from '../world/collision.js';
 
@@ -94,8 +94,8 @@ export function makePlayer(lib, scene, ctx, moving, onHit) {
     state.steer += (input.right - input.left - state.steer) * Math.min(1, 8 * dt);
     state.yawRate = state.steer * spec.turn * clamp(state.v / 6, -1, 1) * (1 - 0.3 * clamp(Math.abs(state.v) / spec.top, 0, 1));
     state.heading += state.yawRate * dt;
-    state.x = clamp(state.x + Math.cos(state.heading) * state.v * dt, -196, 196);
-    state.z = clamp(state.z + Math.sin(state.heading) * state.v * dt, -196, 196);
+    state.x = clamp(state.x + Math.cos(state.heading) * state.v * dt, 4 - HALF, HALF - 4);
+    state.z = clamp(state.z + Math.sin(state.heading) * state.v * dt, 4 - HALF, HALF - 4);
     collide(spec);
     // sprung body
     const spring = (x, v, target, k, c) => { v += (k * (target - x) - c * v) * dt; return [x + v * dt, v]; };
@@ -108,8 +108,8 @@ export function makePlayer(lib, scene, ctx, moving, onHit) {
   function frame(dt, night) {
     clock += dt;
     const spec = current.spec, c = Math.cos(state.heading), s = Math.sin(state.heading), a = spec.axles[0], b = spec.axles[1];
-    const hf = height(state.x + c * a, state.z + s * a), hb = height(state.x + c * b, state.z + s * b);
-    const hr = height(state.x - s * 1, state.z + c * 1), hl = height(state.x + s * 1, state.z - c * 1);
+    const hf = surface(state.x + c * a, state.z + s * a), hb = surface(state.x + c * b, state.z + s * b);
+    const hr = surface(state.x - s * 1, state.z + c * 1), hl = surface(state.x + s * 1, state.z - c * 1);
     rig.position.set(state.x, (hf + hb) / 2 + 0.07, state.z);
     rig.rotation.set(Math.atan2(hl - hr, 2), -state.heading, Math.atan2(hf - hb, a - b), 'YZX');
     const rough = state.dirt ? Math.min(1, Math.abs(state.v) / 8) : 0;
@@ -128,7 +128,7 @@ export function makePlayer(lib, scene, ctx, moving, onHit) {
     if (dt > 0 && state.dirt && Math.abs(state.v) > 3.5 && emit <= 0) {
       emit = 0.035;
       const p = puffs[next++ % DN], side = r() < 0.5 ? 1 : -1;
-      p.life = 1; p.x = state.x + c * b - s * side * spec.hw + r.range(-0.3, 0.3); p.z = state.z + s * b + c * side * spec.hw + r.range(-0.3, 0.3); p.y = height(p.x, p.z) + 0.25;
+      p.life = 1; p.x = state.x + c * b - s * side * spec.hw + r.range(-0.3, 0.3); p.z = state.z + s * b + c * side * spec.hw + r.range(-0.3, 0.3); p.y = surface(p.x, p.z) + 0.25;
     }
     for (let i = 0; i < DN; i++) {
       const p = puffs[i];
@@ -143,21 +143,22 @@ export function makePlayer(lib, scene, ctx, moving, onHit) {
 }
 
 // Ambient traffic on the paved loop. It keeps its own pace, brakes for whatever is ahead and never drives into it.
-export function makeTraffic(lib, scene) {
-  const cars = [['taxi', 210, 8.5], ['bus', 390, 7], ['camper', 570, 7.5]].map(([type, s0, speed]) => {
+export function makeTraffic(lib, scene, holds) {
+  const lane = ROADS.find((r) => r.name === 'lane');
+  const cars = [[LOOP, 'taxi', 210, 8.5], [LOOP, 'bus', 390, 7], [LOOP, 'camper', 570, 7.5], [RING, 'taxi', 40, 11], [RING, 'bus', 330, 9], [RING, 'camper', 620, 9.5], [RING, 'pickup', 900, 10], [RING, 'taxi', 1250, 11], [RING, 'bus', 1600, 9]].map(([path, type, s0, speed]) => {
     const v = makeVehicle(lib, type); scene.add(v.root);
-    return { v, s0, speed, s: s0, now: speed, roll: 0, box: box(0, 0, v.spec.len / 2, v.spec.hw, 0, 3) };
+    return { path, v, s0, speed, s: s0, now: speed, roll: 0, box: box(0, 0, v.spec.len / 2, v.spec.hw, 0, 3) };
   });
   const at = new THREE.Vector3(), tan = new THREE.Vector3(), probe = box(0, 0, 1, 1, 0);
   const pose = (car, s, out) => {
-    sampleAt(LOOP, s, at, tan);
+    sampleAt(car.path, s, at, tan);
     out.x = at.x + tan.z * 2.25; out.z = at.z - tan.x * 2.25;
     const n = Math.hypot(tan.x, tan.z) || 1; out.c = tan.x / n; out.s = tan.z / n; out.hw = car.box.hw; out.hd = car.box.hd;
     return out;
   };
   const place = (car) => {
     pose(car, car.s, car.box);
-    car.v.root.position.set(car.box.x, 0.09, car.box.z); car.v.root.rotation.y = Math.atan2(-car.box.s, car.box.c);
+    car.v.root.position.set(car.box.x, 0.09 + surface(car.box.x, car.box.z), car.box.z); car.v.root.rotation.y = Math.atan2(-car.box.s, car.box.c);
     for (const w of car.v.wheels) w.spin.rotation.z = -car.roll / car.v.spec.r;
   };
   const others = [];
@@ -171,6 +172,7 @@ export function makeTraffic(lib, scene) {
         others.length = 0;
         if (playerBox) others.push(playerBox);
         for (const c of cars) if (c !== car) others.push(c.box);
+        holds?.(car.box.x, car.box.z, others);
         const brakingRoom = (car.now * car.now) / 16 + 2.5;
         let gap = Infinity;
         for (const d of [1, 2.5, 4.5, brakingRoom, brakingRoom + 3]) if (d < gap && hits(pose(car, car.s + d, probe))) gap = d;

@@ -2,6 +2,7 @@
 import * as THREE from 'three/webgpu';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { inside } from '../world/collision.js';
+import { surface } from '../world/layout.js';
 import { clamp, lerp } from './rng.js';
 
 export const MODES = ['follow', 'iso', 'top', 'orbit'];
@@ -24,15 +25,16 @@ export function makeCameraRig(camera, dom, solids, car, hero) {
   // how much higher the camera must sit so nothing solid stands between it and the car
   function clearance(from, to) {
     let need = 0;
+    const base = 1.6 + surface(from.x, from.z);
     // the car itself, then the road either side of it so near roofs do not fill the corners
     for (const side of [0, -5, 5]) for (let k = 0.12; k <= 1; k += 0.055) {
-      const x = lerp(from.x - Math.sin(yaw) * side, to.x, k), z = lerp(from.z + Math.cos(yaw) * side, to.z, k), h = lerp(1.6, to.y, k);
+      const x = lerp(from.x - Math.sin(yaw) * side, to.x, k), z = lerp(from.z + Math.cos(yaw) * side, to.z, k), h = lerp(base, to.y, k);
       for (const o of solids.query(x, z, 0.5, found)) {
         const top = o.top > 3 ? o.top + 2 : o.top; // roofs overhang the walls that were measured
-        if (top + 0.6 > h && inside(o, x, z)) need = Math.max(need, (top + 0.6 - 1.6) / k + 1.6 - to.y);
+        if (top + 0.6 > h && inside(o, x, z)) need = Math.max(need, (top + 0.6 - base) / k + base - to.y);
       }
     }
-    return Math.min(need, 26);
+    return Math.min(need, 36);
   }
 
   return {
@@ -48,14 +50,15 @@ export function makeCameraRig(camera, dom, solids, car, hero) {
     recentre() { snap = true; yaw = car.heading; drag = 0; },
     update(dt) {
       if (mode === 'orbit') { orbit.update(); target.copy(orbit.target); return; }
+      const gy = surface(car.x, car.z);
       if (started > 0 || Math.abs(car.v) > 0.6) started = Math.min(1, started + dt * 0.55);
       const rate = (r) => (dt > 0 && !snap ? 1 - Math.exp(-r * dt) : 1);
       if (!dragging && Math.abs(car.v) > 1) drag *= 1 - rate(1.6) * (dt > 0 ? 1 : 0);
       if (mode === 'follow') {
         yaw = turn(yaw, car.heading, rate(3.2));
         const a = yaw + drag, fx = Math.cos(a), fz = Math.sin(a), d = 23 * zoom;
-        want.set(car.x - fx * d, 12.5 * zoom, car.z - fz * d);
-        look.set(car.x + fx * 4.5, 1, car.z + fz * 4.5);
+        want.set(car.x - fx * d, 12.5 * zoom + gy, car.z - fz * d);
+        look.set(car.x + fx * 4.5, 1 + gy, car.z + fz * 4.5);
         const need = clearance(car, want);
         lift += (need - lift) * rate(need > lift ? 6 : 1.4);
         want.y += lift;
@@ -64,9 +67,9 @@ export function makeCameraRig(camera, dom, solids, car, hero) {
         want.lerp(pos.set(car.x + heroOffset.x, heroOffset.y, car.z + heroOffset.z), 1 - k);
         look.lerp(pos.set(car.x + heroLead.x, heroLead.y, car.z + heroLead.z), 1 - k);
       } else if (mode === 'iso') {
-        want.set(car.x - 27 * zoom, 31 * zoom, car.z + 25 * zoom); look.set(car.x, 0.8, car.z);
+        want.set(car.x - 27 * zoom, 31 * zoom + gy, car.z + 25 * zoom); look.set(car.x, 0.8 + gy, car.z);
       } else {
-        want.set(car.x, 70 * zoom, car.z + 9 * zoom); look.set(car.x, 0, car.z);
+        want.set(car.x, 70 * zoom + gy, car.z + 9 * zoom); look.set(car.x, gy, car.z);
       }
       camera.position.lerp(want, rate(7)); target.lerp(look, rate(10));
       camera.lookAt(target);

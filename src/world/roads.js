@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { ROADS, LOOP, EAST, roadInfo, railDist, sampleAt } from './layout.js';
+import { ROADS, LOOP, EAST, DIRT, roadInfo, railDist, sampleAt, hillAt } from './layout.js';
 import { rng } from '../core/rng.js';
 
 // Ribbon following a spline; `across` lets dirt roads have darker wheel ruts.
@@ -12,7 +12,7 @@ function ribbon(lib, scene, p, mat, lanes, y) {
     const sx = -tan.z, sz = tan.x;
     for (const [off, color, dy] of lanes) {
       const x = at.x + sx * off, z = at.z + sz * off;
-      pos.push(x, y + (dy || 0), z); uv.push(x / 6, z / 6);
+      pos.push(x, y + (dy || 0) + hillAt(x, z), z); uv.push(x / 6, z / 6);
       c.set(color).multiplyScalar(0.96 + r() * 0.08); col.push(c.r, c.g, c.b);
     }
     if (i < n) for (let j = 0; j < W - 1; j++) {
@@ -24,8 +24,8 @@ function ribbon(lib, scene, p, mat, lanes, y) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
   g.setIndex(idx);
+  g.computeVertexNormals();
   const mesh = new THREE.Mesh(g, lib.m[mat]);
   mesh.receiveShadow = true;
   scene.add(mesh);
@@ -35,7 +35,7 @@ export function makeRoads(lib, scene, B, ctx) {
   ROADS.forEach((p, k) => {
     const h = p.width / 2;
     if (p.kind === 'paved') {
-      ribbon(lib, scene, p, 'asphalt', [[-h, '#55565c'], [-h * 0.5, '#4a4b52'], [0, '#53545a'], [h * 0.5, '#4a4b52'], [h, '#55565c']], 0.07 + k * 0.004);
+      ribbon(lib, scene, p, 'asphalt', [[-h, '#55565c'], [-h * 0.5, '#4a4b52'], [0, '#53545a'], [h * 0.5, '#4a4b52'], [h, '#55565c']], 0.07 + (k % 8) * 0.0035);
     } else {
       ribbon(lib, scene, p, 'ground', [[-h - 0.7, '#a38a4e'], [-h * 0.8, '#b98a58'], [-h * 0.42, '#96683f'], [0, '#bd9060'], [h * 0.42, '#96683f'], [h * 0.8, '#b98a58'], [h + 0.7, '#a38a4e']], 0.045);
     }
@@ -49,7 +49,8 @@ export function makeRoads(lib, scene, B, ctx) {
     for (let s = 2; s < p.length - 2; s += 4.6) {
       sampleAt(p, s, at, tan);
       if (junction(at.x, at.z, p, 5.5) || railDist(at.x, at.z) < 5) continue;
-      B.box('matte', color, [2.1, 0.02, 0.18], [at.x, 0.092, at.z], { ry: Math.atan2(-tan.z, tan.x), r: 0, ao: false });
+      if (hillAt(at.x, at.z) > 0.4) continue;
+      B.box('matte', color, [2.1, 0.02, 0.18], [at.x, 0.104, at.z], { ry: Math.atan2(-tan.z, tan.x), r: 0, ao: false });
     }
   }
   // crosswalks at the crossroads and by the ramen corner

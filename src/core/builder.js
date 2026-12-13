@@ -9,8 +9,8 @@ const TILE = { brick: 2.2, siding: 1.6, corrug: 1.4, wood: 2.4, rooftile: 2.2, p
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
 export class Builder {
-  constructor(lib, { cell = 90, ao = true, solid = null } = {}) {
-    this.lib = lib; this.cell = cell; this.ao = ao; this.solid = solid;
+  constructor(lib, { cell = 90, ao = true, solid = null, ground = null } = {}) {
+    this.lib = lib; this.cell = cell; this.ao = ao; this.solid = solid; this.ground = ground;
     this.buckets = new Map();
     this.stack = [new THREE.Matrix4()];
   }
@@ -30,10 +30,11 @@ export class Builder {
     if (this.solid && o.solid !== false) this.footprint(base, _m);
     const pos = g.attributes.position, nor = g.attributes.normal, n = pos.count;
     const col = new Float32Array(n * 3);
+    const floor = this.ground && n ? this.ground(pos.getX(0), pos.getZ(0)) : 0;
     _c.set(color);
     for (let i = 0; i < n; i++) {
       let k = 1;
-      if (this.ao && o.ao !== false) { const t = Math.min(Math.max(pos.getY(i) / 2.4, 0), 1); k = 0.7 + 0.3 * t * (2 - t); }
+      if (this.ao && o.ao !== false) { const t = Math.min(Math.max((pos.getY(i) - floor) / 2.4, 0), 1); k = 0.7 + 0.3 * t * (2 - t); }
       col[i * 3] = _c.r * k; col[i * 3 + 1] = _c.g * k; col[i * 3 + 2] = _c.b * k;
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -74,9 +75,9 @@ export class Builder {
       const u = _p.x * c + _p.z * s, v = -_p.x * s + _p.z * c;
       u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); lo = Math.min(lo, _p.y); hi = Math.max(hi, _p.y);
     }
-    if (hi <= 0.42 || lo >= 1.7) return;
-    const u = (u0 + u1) / 2, v = (v0 + v1) / 2;
-    this.solid.add({ x: u * c - v * s, z: u * s + v * c, hw: Math.max((u1 - u0) / 2, 0.04), hd: Math.max((v1 - v0) / 2, 0.04), c, s, top: hi });
+    const u = (u0 + u1) / 2, v = (v0 + v1) / 2, x = u * c - v * s, z = u * s + v * c, gy = this.ground ? this.ground(x, z) : 0;
+    if (hi - gy <= 0.42 || lo - gy >= 1.7) return;
+    this.solid.add({ x, z, hw: Math.max((u1 - u0) / 2, 0.04), hd: Math.max((v1 - v0) / 2, 0.04), c, s, top: hi });
   }
   // chamfered box; r = bevel radius (0 for a plain box)
   box(mat, color, [w, h, d], at, o = {}) {

@@ -6,7 +6,9 @@ A small open-world driving game that looks like a tabletop miniature, built with
 
 ## Features
 
-- A 400 × 400 m world: a town square, a lantern-lit alley, a trailer park and meadow, and a scrubland railway crossing
+- A 640 × 640 m world: town square, downtown ward, bazaar, lantern alley, orchard suburbs, riverside quay, foundry yards, trailer park, scrubland and a hilltop lookout
+- A river, a red gorge, a hill, road bridges and a rail bridge
+- Title, pause and settings screens, speedometer, area names, map waypoints and touch controls
 - Four vehicles: pickup, taxi, mini bus and camper
 - A day and night cycle
 - Solid collision, traffic that brakes for you, a working train and sheep that scatter at the horn
@@ -35,7 +37,8 @@ Open the URL that Vite prints.
 | `1` – `4` | Change vehicle |
 | `C` | Change camera |
 | Drag / scroll | Look around / zoom |
-| `M` (or click the minimap) | Full map (`Esc` closes it) |
+| `M` (or click the minimap) | Full map; click it to set a waypoint |
+| `Esc` | Close the map, or open the pause menu |
 | `T` | Pause the sun |
 | `V` | Mute |
 
@@ -63,7 +66,8 @@ This builds the game, saves screenshots to `screenshots/`, and tests driving, co
 
 ```
 src/core      geometry builder, materials, textures, camera, post-processing
-src/world     terrain, roads, districts, railway, collision
+src/world     land, roads, the first districts, railway, collision
+src/city      the newer districts, street furniture, river and countryside
 src/vehicles  models and driving
 src/props     street furniture and sheep
 src/sky       day and night
@@ -75,7 +79,8 @@ scripts       automated checks
 ## Known limits
 
 - Frame rate has only been run without a graphics card, so the 60 fps target is unmeasured
-- No touch controls
 - Only one of the two railway tracks carries a train
+- Touch controls have only been tried in an emulator
+- The farthest overhead view draws about 4.4 million triangles
 
 More detail is in [DONE.md](DONE.md).

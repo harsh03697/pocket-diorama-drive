@@ -1,7 +1,9 @@
 // All sound is synthesised: engine, horn, train rumble, birds and breeze by day, crickets by night.
 export function makeAudio() {
   let ac, master, engA, engB, engGain, engLP, rumbleGain, breezeGain, cricketGain, noiseBuf;
-  let birdAt = 0, muted = false;
+  let birdAt = 0, muted = false, volume = 0.8, menu = false;
+  const level = () => (muted ? 0 : 0.7 * volume * (menu ? 0.45 : 1));
+  const apply = () => { if (master) master.gain.value = level(); };
   const osc = (type, freq, dest) => { const o = ac.createOscillator(); o.type = type; o.frequency.value = freq; o.connect(dest); o.start(); return o; };
   const gain = (v, dest) => { const g = ac.createGain(); g.gain.value = v; g.connect(dest); return g; };
   const filter = (type, freq, dest, q = 0.7) => { const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q; f.connect(dest); return f; };
@@ -10,7 +12,7 @@ export function makeAudio() {
   function start() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     ac = new AudioContext();
-    master = gain(0.55, ac.destination);
+    master = gain(level(), ac.destination);
     noiseBuf = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate);
     const d = noiseBuf.getChannelData(0);
     let last = 0;
@@ -58,5 +60,18 @@ export function makeAudio() {
     to(cricketGain.gain, 0.028 * night);
     if (night < 0.35 && t > birdAt) { chirp(); birdAt = t + 1.2 + Math.random() * 3.5; }
   }
-  return { start, horn, thud, update, toggle() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.55; return muted; } };
+  // short wooden tick for menu buttons
+  function blip() {
+    if (!ac) return;
+    const t = ac.currentTime, g = gain(0, master), o = ac.createOscillator();
+    o.type = 'triangle'; o.frequency.setValueAtTime(620, t); o.frequency.exponentialRampToValueAtTime(880, t + 0.05); o.connect(g);
+    g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    o.start(t); o.stop(t + 0.1);
+  }
+  return {
+    start, horn, thud, blip, update,
+    toggle() { muted = !muted; apply(); return muted; },
+    setVolume(v) { volume = v; apply(); },
+    setMenu(on) { menu = on; apply(); },
+  };
 }
