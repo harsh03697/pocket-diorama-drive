@@ -1,0 +1,12 @@
+{
+  "name": "pocket-diorama-drive",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "verify": "vite build && node scripts/verify.mjs && node scripts/collide.mjs"
+  },
+  "dependencies": { "three": "0.187.0" },
+  "devDependencies": { "vite": "^8.4.2", "vite-plugin-singlefile": "^2.3.0", "playwright": "^1.66.0" }
+}
