@@ -49,4 +49,4 @@ src/core (builder, textures, materials, post)  src/world  src/vehicles  src/prop
 - Added close chase, driver and high chase cameras, plus see-through for whatever hides the car.
 - The sun now runs on its own slower clock; trains, sheep and traffic keep real speed.
 - `npm run verify` passed; the driver view was adjusted afterwards and checked by screenshot only. Frame rate is still unmeasured on real hardware.
-- Released as v2 (version 2.0.0, tag `v2`).
+- Released as version 2.0.0 on the `v2` branch.
