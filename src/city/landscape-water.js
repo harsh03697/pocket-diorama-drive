@@ -54,7 +54,7 @@ function waterMaterial(time, night) {
 export function buildWater({ scene, ctx }) {
   const time = uniform(0), dark = uniform(0), r = rng(31);
   const mat = waterMaterial(time, dark);
-  const add = (g) => { const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m; };
+  const add = (g) => { const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false; m.userData.moving = true; scene.add(m); return m; };
 
   const river = [];
   for (let x = -HALF; x <= HALF; x += 2) {

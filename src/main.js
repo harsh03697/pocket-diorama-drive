@@ -1,9 +1,12 @@
+import { applyCutaway, setCutaway } from './core/cutaway.js';
+import { blur } from './core/post.js';
+import { solidify } from './world/solidify.js';
 import * as THREE from 'three/webgpu';
 import { params } from './core/params.js';
 import { makeMaterials } from './core/materials.js';
 import { Builder } from './core/builder.js';
 import { makePost } from './core/post.js';
-import { makeCameraRig } from './core/camera.js';
+import { makeCameraRig, VIEW } from './core/camera.js';
 import { makeMap } from './ui/map.js';
 import { pushOut, box } from './world/collision.js';
 import { makeSky, CYCLE, tAtHour } from './sky/daynight.js';
@@ -25,7 +28,7 @@ import { makeScreens } from './ui/screens.js';
 import { makeTouch } from './ui/touch.js';
 import { makeCinematic } from './ui/cinematic.js';
 import { loadSettings, saveSettings, HOURS } from './ui/settings.js';
-import { ROADS, DISTRICTS, sampleAt, surface } from './world/layout.js';
+import { ROADS, DISTRICTS, HALF, sampleAt, surface } from './world/layout.js';
 import { buildCity } from './city/index.js';
 
 // name: [camera position, look-at target, shadow half-extent]
@@ -48,6 +51,9 @@ const PRESETS = {
 // narrow screens need a taller lens to see the road on both sides
 const lens = () => (innerWidth >= innerHeight ? 34 : (2 * Math.atan(Math.tan((17 * Math.PI) / 180) / Math.max(innerWidth / innerHeight, 0.6)) * 180) / Math.PI);
 let loading = null;
+
+// how many times longer than the 4 minute base cycle one day lasts
+const DAY_SLOW = { short: 2, normal: 6, long: 12 };
 
 async function boot() {
   const settings = loadSettings();
@@ -94,6 +100,7 @@ async function boot() {
   await stage('Gluing the pieces down');
   B.build(scene);
   const nightDecals = ctx.finish(scene);
+  solidify(scene, ctx.solids);
 
   await stage('Waking up the traffic');
   const traffic = makeTraffic(lib, scene, rail.holds);
@@ -109,11 +116,14 @@ async function boot() {
     lights.forEach((light, i) => { const l = sorted[i][1]; light.position.copy(l.pos); light.color.set(l.color); light.intensity = l.power * night; });
   }
 
+  applyCutaway(scene, lib); // after traffic and player, so every vehicle material is covered
   let post = params.low ? null : makePost(renderer, scene, camera);
   const preset = PRESETS[params.cam];
-  let t = params.t ?? 0, paused = params.t !== null;
+  // t drives the world (trains, sheep, smoke) in real seconds; day drives the sun, much more slowly
+  const frozen = params.t !== null;
+  let t = params.t ?? 0, day = t, paused = frozen;
   const s = player.state, spawn = { x: s.x, z: s.z };
-  const rig = makeCameraRig(camera, renderer.domElement, ctx.solids, s, PRESETS.hero);
+  const rig = makeCameraRig(camera, renderer.domElement, ctx.solids, s, PRESETS.hero, { lens, type: () => player.type });
   let fixed = !!preset; // a ?cam= preset holds until C is pressed
   const target = rig.target;
   let extent = 80;
@@ -135,7 +145,7 @@ async function boot() {
     rig.recentre();
   };
   const selectCar = (i) => { player.select(ORDER[i]); screens?.setCar(i); };
-  const setTime = (name) => { paused = name !== 'cycle'; if (paused) t = tAtHour(HOURS[name]); };
+  const setTime = (name) => { paused = name !== 'cycle'; if (paused) day = tAtHour(HOURS[name]); };
   const setQuality = (name) => {
     const low = name === 'low';
     renderer.setPixelRatio(low ? 1 : Math.min(devicePixelRatio, 1.5));
@@ -174,7 +184,7 @@ async function boot() {
 
   if (params.hud) {
     await stage('Drawing the map');
-    hud = makeHud({ settings, touch: !!touch, onCar: selectCar, onScrub: (v) => { t = v; paused = true; }, onPause: () => (paused = !paused), onCam: cycleCam, onHorn: honk, onMap: () => map.toggle(true), onMenu: openPause, onHelp: (open) => remember('help', open) });
+    hud = makeHud({ settings, touch: !!touch, onCar: selectCar, onScrub: (v) => { day = v; paused = true; }, onPause: () => (paused = !paused), onCam: cycleCam, onHorn: honk, onMap: () => map.toggle(true), onMenu: openPause, onHelp: (open) => remember('help', open) });
     map = makeMap(ctx.solids, ctx.trees, { onArrive: () => hud.toast('Waypoint', 'You have arrived') });
     screens = makeScreens({
       settings, onPlay: play, onResume: () => audio.setMenu(false), onTitle: openTitle, onCar: selectCar, onBlip: () => { audio.start(); audio.blip(); },
@@ -205,15 +215,21 @@ async function boot() {
     acc += dt;
     traffic.update(dt, player.footprint());
     while (acc >= STEP) { player.step(STEP, input); acc -= STEP; }
-    if (!paused) t = (t + dt) % CYCLE;
+    if (!frozen || !paused) t = (t + dt) % CYCLE;
+    if (!paused) day = (day + dt / DAY_SLOW[settings.dayLength]) % CYCLE;
   }
 
   function render(dt) {
     const title = screens?.state === 'title';
     if (title) { const shot = cine.update(dt); extent = shot.extent; screens.setFade(shot.fade); }
     else if (!fixed) { rig.update(dt); extent = rig.extent; }
+    const view = VIEW[title || fixed ? 'orbit' : rig.mode];
+    blur.value = view.blur;
+    player.show(title || fixed || rig.mode !== 'driver');
+    setCutaway(camera, s.x, surface(s.x, s.z), s.z, view.cut);
+    if ((title || fixed) && camera.fov !== lens()) { camera.fov = lens(); camera.updateProjectionMatrix(); }
     const forwardFocus = focus.copy(target);
-    const state = sky.update(t, forwardFocus, camera, extent);
+    const state = sky.update(day, forwardFocus, camera, extent);
     // haze starts beyond the subject so close views stay crisp
     const d = camera.position.distanceTo(target);
     scene.fog.near = d + 70; scene.fog.far = d + 520;
@@ -230,7 +246,7 @@ async function boot() {
     const stopped = !!screens?.state;
     audio.update({ speed: stopped ? 0 : s.v, throttle: stopped ? 0 : input.up, trainDist, night: state.night });
     const recent = times.slice(-60);
-    hud?.update({ t, paused, car: ORDER.indexOf(player.type), fps: recent.length > 20 ? Math.round((recent.length * 1000) / recent.reduce((a, b) => a + b, 0)) : 0, view: fixed ? 'fixed' : rig.mode, speed: s.v, x: s.x, z: s.z });
+    hud?.update({ t: day, paused, car: ORDER.indexOf(player.type), fps: recent.length > 20 ? Math.round((recent.length * 1000) / recent.reduce((a, b) => a + b, 0)) : 0, view: fixed ? 'fixed' : rig.mode, speed: s.v, x: s.x, z: s.z });
     map?.draw({ x: s.x, z: s.z, heading: s.heading, traffic: traffic.boxes, train: rail.carPos.map((p) => [p.x, p.z]), sheep: sheep.list.map((q) => [q.x, q.z]) });
   }
 
@@ -253,7 +269,7 @@ async function boot() {
     backend: renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2',
     frameTimes: times,
     stats: () => ({ calls: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles }),
-    state: () => ({ ...s, t, mode: fixed ? 'fixed' : rig.mode, car: player.type, sheep: sheep.list.map((q) => [q.x, q.z]), train: rail.carPos.map((p) => [p.x, p.z]) }),
+    state: () => ({ ...s, t, day, mode: fixed ? 'fixed' : rig.mode, car: player.type, sheep: sheep.list.map((q) => [q.x, q.z]), train: rail.carPos.map((p) => [p.x, p.z]) }),
     teleport: (x, z, heading = 0) => Object.assign(s, { x, z, heading, v: 0 }),
     // deterministic stepping for tests: advance `seconds` without drawing, then draw once
     advance(seconds) {
@@ -269,6 +285,7 @@ async function boot() {
     traffic: () => traffic.boxes.map((b) => ({ ...b })),
     trainCars: () => rail.solids(s.x, s.z, []).filter((b) => b.hw > 5).map((b) => ({ ...b })),
     overlaps(a, others) { return others.some((o) => pushOut(a, o)); },
+    // visible things at bumper height that have no collider (for scripts/audit.mjs)
     // static things standing where vehicles are meant to drive
     blockedRoads() {
       const bad = [];

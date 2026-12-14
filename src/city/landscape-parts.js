@@ -42,13 +42,14 @@ export function bag(geo, { flat = false, side = THREE.FrontSide } = {}) {
       const [a, b, d] = Array.isArray(s) ? s : [s, s * sy, s];
       list.push([x, y, z, a, b, d, ry, color]);
     },
-    build(scene, { cast = true } = {}) {
+    build(scene, { cast = true, soft = false } = {}) {
       for (const list of bins.values()) {
         const mesh = new THREE.InstancedMesh(geo, mat, list.length);
         list.forEach(([x, y, z, a, b, d, ry, color], i) => {
           o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.set(a, b, d); o.updateMatrix();
           mesh.setMatrixAt(i, o.matrix); mesh.setColorAt(i, c.set(color));
         });
+        mesh.userData.soft = soft;
         mesh.castShadow = cast; mesh.receiveShadow = true; mesh.computeBoundingSphere();
         scene.add(mesh);
       }

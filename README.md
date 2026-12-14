@@ -10,9 +10,10 @@ A small open-world driving game that looks like a tabletop miniature, built with
 - A river, a red gorge, a hill, road bridges and a rail bridge
 - Title, pause and settings screens, speedometer, area names, map waypoints and touch controls
 - Four vehicles: pickup, taxi, mini bus and camper
-- A day and night cycle
+- A day and night cycle (24 minutes a day by default; 8 or 48 in Settings)
 - Solid collision, traffic that brakes for you, a working train and sheep that scatter at the horn
-- Follow, isometric, top-down and orbit cameras
+- Seven cameras: follow, close chase, driver, high chase, isometric, top-down and free orbit
+- See-through: walls, roofs and trees between the camera and your car dissolve
 - A minimap and a full map
 
 ## Run it
@@ -35,7 +36,7 @@ Open the URL that Vite prints.
 | `W` `A` `S` `D` or arrows | Drive |
 | `Space` or `H` | Horn |
 | `1` – `4` | Change vehicle |
-| `C` | Change camera |
+| `C` | Change camera (follow, close chase, driver, high chase, isometric, top-down, orbit) |
 | Drag / scroll | Look around / zoom |
 | `M` (or click the minimap) | Full map; click it to set a waypoint |
 | `Esc` | Close the map, or open the pause menu |
@@ -50,7 +51,7 @@ Add these to the address, for example `?t=165&q=low`.
 | --- | --- |
 | `q=low` | Lower quality, for slower machines |
 | `webgl` | Force WebGL2 |
-| `t=165` | Start at a point in the 240-second day cycle, with the sun paused |
+| `t=165` | Start at a point in the day cycle (0 to 240, 0 is 10:30), with everything frozen |
 | `cam=town` | Fixed view: `hero`, `town`, `alley`, `meadow`, `train` or `night` |
 | `hud=0` | Hide the interface |
 

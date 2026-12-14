@@ -69,7 +69,8 @@ export function makeScreens({ settings, onPlay, onResume, onTitle, onCar, onSett
       ${select('quality', 'Quality', [['high', 'High'], ['low', 'Low (faster)']])}
       <label class="row">Sound volume<input type="range" data-key="volume" min="0" max="1" step="0.05"></label>
       ${select('time', 'Time of day', [['cycle', 'Day and night cycle'], ['morning', 'Morning'], ['midday', 'Midday'], ['golden', 'Golden hour'], ['night', 'Night']])}
-      ${select('camera', 'Camera', [['follow', 'Follow'], ['iso', 'Isometric'], ['top', 'Top down'], ['orbit', 'Free orbit']])}
+      ${select('dayLength', 'Day length', [['short', 'Short (8 minutes)'], ['normal', 'Normal (24 minutes)'], ['long', 'Long (48 minutes)']])}
+      ${select('camera', 'Camera', [['follow', 'Follow'], ['chase', 'Close chase'], ['driver', 'Driver'], ['high', 'High chase'], ['iso', 'Isometric'], ['top', 'Top down'], ['orbit', 'Free orbit']])}
       <label class="row">Show frame rate<input type="checkbox" data-key="fps"></label>
       <p class="note">Some quality details take full effect the next time the game loads.</p>
       <div class="stack"><button class="btn primary" data-do="back">Done</button></div>

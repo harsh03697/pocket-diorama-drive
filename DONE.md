@@ -10,7 +10,7 @@
 The checks use /usr/bin/google-chrome if present, else CHROME_PATH, else Playwright's Chromium
 (`npx playwright install chromium`).
 
-Controls: WASD/arrows drive, Space/H horn, 1-4 vehicle, C camera (follow, isometric, top-down,
+Controls: WASD/arrows drive, Space/H horn, 1-4 vehicle, C camera (follow, close chase, driver, high chase, isometric, top-down,
 orbit), drag to look, scroll to zoom, M full map (or click the minimap), Esc menu, T pause sun, V mute.
 URL: ?t=165  ?cam=hero|town|alley|meadow|train|night  ?hud=0  ?q=low  ?webgl  ?still
 
@@ -35,7 +35,7 @@ src/core (builder, textures, materials, post)  src/world  src/vehicles  src/prop
 
 ## Differences from the original brief
 - The world is larger than 400 x 400 m, at the user's request.
-- The 240 s cycle is not linear: it lingers on the afternoon and golden hour.
+- A day lasts 24 minutes by default (8 or 48 in Settings) and is not linear: it lingers on afternoon and golden hour.
 - The photo shop uses a made-up brand (Komorebi Express).
 - Japanese lettering uses the system's fonts.
 
@@ -43,3 +43,10 @@ src/core (builder, textures, materials, post)  src/world  src/vehicles  src/prop
 - Only one of the two tracks carries a train.
 - Traffic brakes and waits but does not steer round you.
 - A tall building can briefly hide the car in a tight downtown turn.
+
+## Latest round
+- The car now follows the visible ground off-road, and anything drawn at bumper height gets a collider (`src/world/solidify.js`). Grass, flowers, crops and tree branches stay drive-through.
+- Added close chase, driver and high chase cameras, plus see-through for whatever hides the car.
+- The sun now runs on its own slower clock; trains, sheep and traffic keep real speed.
+- `npm run verify` passed; the driver view was adjusted afterwards and checked by screenshot only. Frame rate is still unmeasured on real hardware.
+- Released as v2 (version 2.0.0, tag `v2`).

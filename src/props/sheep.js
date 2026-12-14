@@ -44,6 +44,7 @@ export function makeSheep(lib, scene, ctx) {
   }
   const mesh = new THREE.InstancedMesh(sheepParts(), lib.m.matte, list.length);
   mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
+  mesh.userData.moving = true;
   scene.add(mesh);
   const o = new THREE.Object3D();
   const flee = (s, fx, fz, reach, force) => {

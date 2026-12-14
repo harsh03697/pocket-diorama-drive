@@ -48,7 +48,7 @@ report.behaviour.deterministic = hashes[0] === hashes[1];
   await page.keyboard.down('KeyW'); await run(3); await page.keyboard.up('KeyW');
   const a1 = await state();
   b.drivesForward = a1.x - a0.x > 8;
-  b.clockRuns = a1.t > a0.t;
+  b.clockRuns = a1.t > a0.t && a1.day > a0.day && a1.day - a0.day < (a1.t - a0.t) / 3; // the sun runs slower than the world
   await page.keyboard.down('KeyW'); await page.keyboard.down('KeyD'); await run(0.7); await page.keyboard.up('KeyD'); await page.keyboard.up('KeyW');
   b.steersRight = (await state()).heading > 0.2;
   for (const [key, car] of [['Digit2', 'taxi'], ['Digit3', 'bus'], ['Digit4', 'camper'], ['Digit1', 'pickup']]) {
@@ -56,10 +56,10 @@ report.behaviour.deterministic = hashes[0] === hashes[1];
     b[`switch_${car}`] = (await state()).car === car;
   }
   await page.keyboard.press('KeyT');
-  const p0 = (await state()).t; await run(1); b.pauseHoldsTime = (await state()).t === p0;
+  const p0 = (await state()).day; await run(1); b.pauseHoldsTime = (await state()).day === p0;
   await page.keyboard.press('KeyC'); const modes = [(await state()).mode];
-  for (let i = 0; i < 3; i++) { await page.keyboard.press('KeyC'); modes.push((await state()).mode); }
-  b.cameraCycles = modes.join() === 'iso,top,orbit,follow';
+  for (let i = 0; i < 6; i++) { await page.keyboard.press('KeyC'); modes.push((await state()).mode); }
+  b.cameraCycles = modes.join() === 'chase,driver,high,iso,top,orbit,follow';
   // sheep: park beside a flock and honk
   const flock = (await state()).sheep.slice(9, 20);
   const cx = flock.reduce((s, p) => s + p[0], 0) / flock.length, cz = flock.reduce((s, p) => s + p[1], 0) / flock.length;

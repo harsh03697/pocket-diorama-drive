@@ -115,7 +115,7 @@ export function height(x, z) {
 export function surface(x, z) {
   const i = roadInfo(x, z);
   if (i.path && i.d < i.path.width / 2 + 1.4) return hillAt(x, z);
-  return hillAt(x, z) + carveAt(x, z);
+  return height(x, z);
 }
 // stretches of road that are bridges: { road, s0, s1 }
 export const BRIDGES = ROADS.flatMap((road) => {

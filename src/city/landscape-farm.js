@@ -138,7 +138,7 @@ export function buildFarm({ B, ctx, scene, lib }) {
       const y = height(x, z);
       stones.add(x, y + 0.24, z, [r.range(0.85, 1.1), r.range(0.6, 0.85), r.range(0.7, 0.95)], r() * 6, r.pick(['#a9a294', '#8f897c', '#bdb5a3']));
       if (r() < 0.75) stones.add(x + r.range(-0.2, 0.2), y + 0.66, z + r.range(-0.1, 0.1), r.range(0.5, 0.7), r() * 6, r.pick(['#b3ac9c', '#999285']));
-      if (y < 0.5 && i % 2 === 0) ctx.solids.add({ x, z, r: 0.55, top: 0.9 });
+      if (i % 2 === 0) ctx.solids.add({ x, z, r: 0.55, top: y + 0.9 });
     }
   };
 
@@ -171,7 +171,7 @@ export function buildFarm({ B, ctx, scene, lib }) {
       if (!open(x, z, 5) || DISTRICTS.some((d) => x > d.x0 && x < d.x1 && z > d.z0 && z < d.z1)) continue;
       const y = height(x, z), ry = r() * 3;
       bales.add(x, y + 0.72, z, 1, ry, r.pick(['#e3c26a', '#d4ae54']));
-      if (y < 0.5) ctx.solids.add({ x, z, r: 0.8, top: 1.4 });
+      ctx.solids.add({ x, z, r: 0.8, top: y + 1.4 });
     }
     if (fence) { wall(x0 - 1.5, z0 - 1.5, x1 + 1.5, z0 - 1.5); wall(x1 + 1.5, z0 - 1.5, x1 + 1.5, z1 + 1.5); wall(x0 - 1.5, z0 - 1.5, x0 - 1.5, z1 - 6); }
     else scarecrows.push([(x0 + x1) / 2 + 3, (z0 + z1) / 2]);
@@ -198,7 +198,7 @@ export function buildFarm({ B, ctx, scene, lib }) {
     B.cone('matte', '#b5563c', 0.46, 0.34, [x, y + 2.45, z], { seg: 8, ...raw });
   }
   for (const [x, z] of sown) ctx.clear(x, z, 2);
-  for (const c of Object.values(crops)) c.bag.build(scene, { cast: false });
+  for (const c of Object.values(crops)) c.bag.build(scene, { cast: false, soft: true });
   bales.build(scene); stones.build(scene, { cast: false });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(soil.pos, 3));

@@ -164,7 +164,7 @@ export function makeRail(lib, scene, B, ctx) {
   // ---- train --------------------------------------------------------------
   const cars = [car(lib, 'loco')];
   for (let i = 1; i < CARS; i++) cars.push(car(lib, i));
-  cars.forEach((c) => scene.add(c));
+  cars.forEach((c) => { c.userData.moving = true; scene.add(c); });
   const total = RAIL.length + CARS * PITCH + 50;
   const s0 = dirt.s + 15;
   const headAt = (t) => (((t * SPEED + s0) % total) + total) % total;

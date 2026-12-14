@@ -27,6 +27,7 @@ function ribbon(lib, scene, p, mat, lanes, y) {
   g.setIndex(idx);
   g.computeVertexNormals();
   const mesh = new THREE.Mesh(g, lib.m[mat]);
+  mesh.userData.soft = true;
   mesh.receiveShadow = true;
   scene.add(mesh);
 }

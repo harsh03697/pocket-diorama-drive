@@ -1,7 +1,7 @@
 // Player preferences, kept in localStorage when the browser allows it.
 const KEY = 'pocket-diorama-drive';
-const CHOICES = { quality: ['high', 'low'], time: ['cycle', 'morning', 'midday', 'golden', 'night'], camera: ['follow', 'iso', 'top', 'orbit'] };
-const DEFAULTS = { quality: 'high', volume: 0.8, time: 'cycle', camera: 'follow', fps: false, help: true };
+const CHOICES = { quality: ['high', 'low'], time: ['cycle', 'morning', 'midday', 'golden', 'night'], dayLength: ['short', 'normal', 'long'], camera: ['follow', 'chase', 'driver', 'high', 'iso', 'top', 'orbit'] };
+const DEFAULTS = { quality: 'high', volume: 0.8, time: 'cycle', dayLength: 'normal', camera: 'follow', fps: false, help: true };
 
 export function loadSettings() {
   const s = { ...DEFAULTS };

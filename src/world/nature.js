@@ -75,7 +75,7 @@ export function makeNature(lib, scene, B, ctx) {
   const bins = new Map();
   const put = (name, geo, mat, x, z, s, color, { cast = true, sy = 1, y } = {}) => {
     const key = `${name}|${Math.floor(x / 80)}|${Math.floor(z / 80)}`;
-    let b = bins.get(key); if (!b) bins.set(key, b = { geo, mat, cast, items: [] });
+    let b = bins.get(key); if (!b) bins.set(key, b = { geo, mat, cast, name, items: [] });
     b.items.push([x, y ?? height(x, z), z, s, sy, r() * 6.3, color]);
   };
   const G = { pine: pineGeo(), round: roundTreeGeo(), grass: bladeGeo(7, 0.55, 0.07, 0.4, 1), wheat: bladeGeo(9, 0.9, 0.06, 0.45, 2), flower: flowerGeo(), josh: joshuaGeo(), rock: paint(new THREE.IcosahedronGeometry(1, 0), '#ffffff', 0.6), bush: paint(new THREE.IcosahedronGeometry(0.7, 1), '#ffffff', 0.55) };
@@ -129,7 +129,9 @@ export function makeNature(lib, scene, B, ctx) {
     const x = rand(), z = rand();
     if (!free(x, z, 1.6, 6.5, 0.8)) continue;
     const scrub = isScrub(x, z) > 0.5;
-    put('bush', G.bush, solid, x, z, r.range(0.5, 1.2), scrub ? r.pick(['#9a9150', '#7f8a4c', '#b09a58']) : r.pick(['#4d8040', '#679441']), { sy: 0.7 }); n++;
+    const bs = r.range(0.5, 1.2);
+    if (bs > 0.7) ctx.trunk(x, z, 0.55 * bs, height(x, z) + 1);
+    put('bush', G.bush, solid, x, z, bs, scrub ? r.pick(['#9a9150', '#7f8a4c', '#b09a58']) : r.pick(['#4d8040', '#679441']), { sy: 0.7 }); n++;
   }
   // scrubland: joshua bushes, dry tufts and stacked sandstone
   for (n = 0, guard = 0; n < 120 && guard < 9000; guard++) {
@@ -158,8 +160,10 @@ export function makeNature(lib, scene, B, ctx) {
   }
 
   const o = new THREE.Object3D(), c = new THREE.Color();
-  for (const { geo, mat, cast, items } of bins.values()) {
+  for (const { geo, mat, cast, name, items } of bins.values()) {
     const mesh = new THREE.InstancedMesh(geo, mat, items.length);
+    mesh.name = name;
+    mesh.userData.soft = name !== 'bush' && name !== 'rock'; // you can drive through grass and under branches; trunks have their own colliders
     items.forEach(([x, y, z, s, sy, ry, color], i) => {
       o.position.set(x, y, z); o.rotation.set(0, ry, 0); o.scale.set(s, s * sy, s); o.updateMatrix();
       mesh.setMatrixAt(i, o.matrix); mesh.setColorAt(i, c.set(color).multiplyScalar(r.range(0.9, 1.1)));

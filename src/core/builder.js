@@ -130,6 +130,7 @@ export class Builder {
       const merged = mergeGeometries(list, false);
       list.forEach((g) => g.dispose());
       const mesh = new THREE.Mesh(merged, this.lib.m[mat]);
+      mesh.name = mat;
       mesh.castShadow = !this.lib.noCast.has(mat);
       mesh.receiveShadow = true;
       group.add(mesh);

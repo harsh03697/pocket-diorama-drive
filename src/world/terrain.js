@@ -43,6 +43,7 @@ function ground(lib, scene, cx, cz, size, N) {
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
   const mesh = new THREE.Mesh(g, lib.m.ground);
+  mesh.userData.soft = true; // the ground itself is never an obstacle
   mesh.receiveShadow = true;
   scene.add(mesh);
 }

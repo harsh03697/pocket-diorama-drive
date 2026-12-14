@@ -1,6 +1,8 @@
 // Tilt-shift: a 16-tap disc blur that grows toward the top and bottom edges, plus a soft vignette.
 import * as THREE from 'three/webgpu';
-import { pass, Fn, screenUV, screenSize, vec2, vec3, float, smoothstep, abs, length } from 'three/tsl';
+import { pass, Fn, uniform, screenUV, screenSize, vec2, vec3, float, smoothstep, abs, length } from 'three/tsl';
+
+export const blur = uniform(1);
 
 export function makePost(renderer, scene, camera) {
   const scenePass = pass(scene, camera, { samples: 4 });
@@ -8,7 +10,7 @@ export function makePost(renderer, scene, camera) {
   const node = Fn(() => {
     const u = screenUV;
     const amt = smoothstep(float(0.17), float(0.5), abs(u.y.sub(0.53)));
-    const px = vec2(1, 1).div(screenSize).mul(screenSize.y.mul(0.0085)).mul(amt);
+    const px = vec2(1, 1).div(screenSize).mul(screenSize.y.mul(0.0085)).mul(amt).mul(blur);
     let col = tex.sample(u).rgb;
     for (let i = 0; i < 16; i++) {
       const a = i * 2.39996, r = Math.sqrt((i + 0.5) / 16);

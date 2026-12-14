@@ -12,6 +12,7 @@ export function makePlayer(lib, scene, ctx, moving, onHit) {
   const built = {};
   let current = null;
   const rig = new THREE.Group();
+  rig.userData.moving = true;
   scene.add(rig);
   const spot = new THREE.SpotLight('#ffe9bd', 0, 46, 0.55, 0.6, 1.4);
   spot.position.set(2.4, 1.5, 0); spot.target.position.set(14, 0, 0);
@@ -139,14 +140,14 @@ export function makePlayer(lib, scene, ctx, moving, onHit) {
     dust.instanceMatrix.needsUpdate = true;
   }
   select('pickup');
-  return { state, select, step, frame, penetration, footprint: () => ({ ...place(current.spec) }), get type() { return current.type; }, get spec() { return current.spec; } };
+  return { state, select, step, frame, penetration, show: (v) => (current.root.visible = v), footprint: () => ({ ...place(current.spec) }), get type() { return current.type; }, get spec() { return current.spec; } };
 }
 
 // Ambient traffic on the paved loop. It keeps its own pace, brakes for whatever is ahead and never drives into it.
 export function makeTraffic(lib, scene, holds) {
   const lane = ROADS.find((r) => r.name === 'lane');
   const cars = [[LOOP, 'taxi', 210, 8.5], [LOOP, 'bus', 390, 7], [LOOP, 'camper', 570, 7.5], [RING, 'taxi', 40, 11], [RING, 'bus', 330, 9], [RING, 'camper', 620, 9.5], [RING, 'pickup', 900, 10], [RING, 'taxi', 1250, 11], [RING, 'bus', 1600, 9]].map(([path, type, s0, speed]) => {
-    const v = makeVehicle(lib, type); scene.add(v.root);
+    const v = makeVehicle(lib, type); v.root.userData.moving = true; scene.add(v.root);
     return { path, v, s0, speed, s: s0, now: speed, roll: 0, box: box(0, 0, v.spec.len / 2, v.spec.hw, 0, 3) };
   });
   const at = new THREE.Vector3(), tan = new THREE.Vector3(), probe = box(0, 0, 1, 1, 0);
